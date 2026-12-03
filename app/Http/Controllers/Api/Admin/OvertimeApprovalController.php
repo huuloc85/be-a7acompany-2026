@@ -11,6 +11,10 @@ class OvertimeApprovalController extends BaseController
 {
     public function store(Request $request)
     {
+        if (! RequestForm::isTypeEnabled(RequestForm::TYPE_DON_XIN_TANG_CA)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         $data = $request->validate([
             'employee_id' => ['required', 'string', 'exists:employees,id'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.\App\Services\OvertimeApprovalService::EFFECTIVE_DATE],

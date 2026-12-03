@@ -152,6 +152,10 @@ class AdminRequestFormController extends Controller
             ], 404);
         }
 
+        if (! RequestForm::isTypeEnabled($requestForm->type)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         if ($requestForm->status !== RequestForm::STATUS_PENDING) {
             return response()->json([
                 'success' => false,

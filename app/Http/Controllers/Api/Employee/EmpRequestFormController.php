@@ -306,6 +306,10 @@ class EmpRequestFormController extends Controller
             ], 404);
         }
 
+        if (! RequestForm::isTypeEnabled($requestForm->type)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         // Kiểm tra quyền
         if ($requestForm->supervisor_id !== $currentUserId) {
             return response()->json([
@@ -422,6 +426,10 @@ class EmpRequestFormController extends Controller
             ], 404);
         }
 
+        if (! RequestForm::isTypeEnabled($requestForm->type)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         // Kiểm tra quyền
         if ($requestForm->supervisor_id !== $currentUserId) {
             return response()->json([
@@ -501,6 +509,10 @@ class EmpRequestFormController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        if (! RequestForm::isTypeEnabled($request->type)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         if ($request->type === RequestForm::TYPE_DON_XIN_RA_NGOAI) {
             $request->validate(\App\Services\AttendanceExceptionService::rules());
         }
@@ -726,6 +738,10 @@ class EmpRequestFormController extends Controller
             ], 404);
         }
 
+        if (! RequestForm::isTypeEnabled($requestForm->type)) {
+            return response()->json(['success' => false, 'message' => RequestForm::OVERTIME_PAUSED_MESSAGE], 403);
+        }
+
         // Chỉ cho phép cập nhật đơn chưa được duyệt và của chính mình
         if ($requestForm->status !== RequestForm::STATUS_PENDING) {
             return response()->json([
@@ -895,7 +911,7 @@ class EmpRequestFormController extends Controller
     public function getFormTypes(): JsonResponse
     {
         $data = [
-            'types' => RequestForm::getTypes(),
+            'types' => array_filter(RequestForm::getTypes(), [RequestForm::class, 'isTypeEnabled'], ARRAY_FILTER_USE_KEY),
             'statuses' => RequestForm::getStatuses(),
         ];
 

@@ -25,6 +25,8 @@ class RequestForm extends Model
 
     const TYPE_DON_XIN_TANG_CA = 'don_xin_tang_ca';
 
+    const OVERTIME_PAUSED_MESSAGE = 'Chức năng gửi và duyệt đơn tăng ca đang tạm tắt.';
+
     // Trạng thái đơn
     const STATUS_PENDING = 'pending';
 
@@ -72,6 +74,11 @@ class RequestForm extends Model
         'authorized_approved_at' => 'datetime',
         'rejected_at' => 'datetime',
     ];
+
+    public static function isTypeEnabled(?string $type): bool
+    {
+        return $type !== self::TYPE_DON_XIN_TANG_CA || config('overtime.requests_enabled', false);
+    }
 
     /**
      * Danh sách các loại đơn
@@ -140,6 +147,10 @@ class RequestForm extends Model
     /** Finalize pending forms using the required approver for their type. */
     public function finalizeApproval(): bool
     {
+        if (! self::isTypeEnabled($this->type)) {
+            return false;
+        }
+
         $approver = $this->usesTwoSignatures() && ! $this->requiresManagerApproval() ? $this->supervisor_approved_by : $this->manager_approved_by;
         if ($this->status !== self::STATUS_PENDING || ! $this->hasRequiredApprovalSignatures()
             || ! $approver) {

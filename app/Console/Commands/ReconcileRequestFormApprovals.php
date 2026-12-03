@@ -26,6 +26,10 @@ class ReconcileRequestFormApprovals extends Command
             $query->whereIn('id', $ids);
         }
         foreach ($query->lazyById(100) as $form) {
+            if (! RequestForm::isTypeEnabled($form->type)) {
+                continue;
+            }
+
             $approver = $form->usesTwoSignatures() && ! $form->requiresManagerApproval() ? $form->supervisor_approved_by : $form->manager_approved_by;
             if (! $form->hasRequiredApprovalSignatures() || ! $approver) {
                 continue;

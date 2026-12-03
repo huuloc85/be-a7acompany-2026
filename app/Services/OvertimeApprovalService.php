@@ -30,6 +30,21 @@ class OvertimeApprovalService
     /** Add live approval metadata without changing or deleting actual attendance. */
     public function annotate(array $rows): array
     {
+        if (! RequestForm::isTypeEnabled(RequestForm::TYPE_DON_XIN_TANG_CA)) {
+            return array_map(function ($row) {
+                $row['overtime_approval'] = [
+                    'applicable' => false,
+                    'approved' => false,
+                    'default_hours' => 0,
+                    'approved_hours' => 0,
+                    'unapproved_hours' => 0,
+                    'requests' => [],
+                ];
+
+                return $row;
+            }, $rows);
+        }
+
         if ($rows === []) {
             return [];
         }

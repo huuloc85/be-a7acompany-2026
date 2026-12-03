@@ -36,6 +36,10 @@ class SendRequestFormNotificationJob implements ShouldQueue
      */
     public function handle(): void
     {
+        if (! RequestForm::isTypeEnabled($this->requestForm->type)) {
+            return;
+        }
+
         Mail::to($this->supervisor->email)->send(
             new RequestFormCreatedMail($this->requestForm, $this->supervisor, $this->approvalUrl)
         );
