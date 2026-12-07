@@ -44,20 +44,12 @@ class StampController extends BaseController
 
             if ($request->filled('reprint_stamp_id')) {
                 ManualStampProduct::authorize();
-                if ($request->filled('stamp_id') || $request->filled('productId')) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['reprint_stamp_id' => 'Không kết hợp in lại với yêu cầu in khác.']);
-                }
-                $source = SendStamp::findOrFail($validation['reprint_stamp_id']);
-                if (! $source->manual_product || $source->status !== 'approve') {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['reprint_stamp_id' => 'Chỉ in lại tem ngoài danh mục đã in.']);
-                }
-                $validation = array_merge($validation, $source->only(['type', 'date', 'shift', 'binStart', 'binCount']), [
-                    'productId' => null,
-                    'manual_product' => $source->manual_product,
-                    'purpose' => 'reprint',
-                ]);
+                throw \Illuminate\Validation\ValidationException::withMessages(['reprint_stamp_id' => 'Tem ngoài danh mục đã in không được in lại.']);
             } elseif ($request->has('manual_product')) {
                 $validation['manual_product'] = ManualStampProduct::fromRequest($request);
+                if (($validation['purpose'] ?? null) === 'reprint') {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['purpose' => 'Tem ngoài danh mục đã in không được in lại.']);
+                }
                 if ($request->filled('productId') || $request->filled('stamp_id')) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['manual_product' => 'Không kết hợp sản phẩm nhập tay với sản phẩm trong danh mục.']);
                 }
@@ -67,7 +59,7 @@ class StampController extends BaseController
             if ($request['stamp_id']) {
                 if (SendStamp::findOrFail($validation['stamp_id'])->manual_product) {
                     ManualStampProduct::authorize();
-                    throw \Illuminate\Validation\ValidationException::withMessages(['stamp_id' => 'Vui lòng dùng chức năng in lại tem ngoài danh mục.']);
+                    throw \Illuminate\Validation\ValidationException::withMessages(['stamp_id' => 'Tem ngoài danh mục đã in không được in lại.']);
                 }
 
                 return $this->approveExistingStamp($validation['stamp_id']);
@@ -329,7 +321,7 @@ class StampController extends BaseController
     }
 
     /**
-     * Keep reprints as one operation; create separate bins for other purposes.
+     * Keep manual prints and reprints as one operation; split other catalog prints.
      */
     private function createStampsFromBinList(array $validation)
     {
@@ -341,7 +333,7 @@ class StampController extends BaseController
         $binList = array_unique($this->getStampRange($validation['binStart'], $validation['binCount']));
         $createdStamps = collect();
 
-        if (($validation['purpose'] ?? null) === 'reprint') {
+        if ($manual || ($validation['purpose'] ?? null) === 'reprint') {
             $bins = array_values($binList);
             $binStart = $bins === range($bins[0], $bins[0] + count($bins) - 1)
                 ? (string) $bins[0]
@@ -356,7 +348,7 @@ class StampController extends BaseController
                 'binStart' => $binStart,
                 'binCount' => count($bins),
                 'status' => 'approve',
-                'purpose' => 'reprint',
+                'purpose' => $validation['purpose'] ?? null,
                 'manager_id' => Auth()->user()->id,
                 'employee_id' => $validation['employee_id'] ?? Auth()->user()->id,
                 'manager_time' => Carbon::now()->format('H:i:s'),
