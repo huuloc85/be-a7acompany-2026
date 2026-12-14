@@ -298,13 +298,8 @@ class StampController extends BaseController
             throw \Illuminate\Validation\ValidationException::withMessages(['stamp_id' => 'Yêu cầu in tem đã được xử lý.']);
         }
 
-        // Giữ nguyên một yêu cầu in lại thành một dòng lịch sử.
-        if ($originalStamp->purpose !== 'reprint' && strpos($originalStamp->binStart, ',') !== false) {
-            return $this->splitStampIntoBins($originalStamp);
-        }
-
-        // Nếu không có dấu phẩy thì approve bình thường
         $originalStamp->update([
+            ...$this->stampRangeFields($originalStamp->binStart, $originalStamp->binCount),
             'status' => 'approve',
             'manager_id' => Auth()->user()->id,
             'manager_time' => Carbon::now()->format('H:i:s'),
@@ -320,9 +315,22 @@ class StampController extends BaseController
         ], 200);
     }
 
-    /**
-     * Keep manual prints and reprints as one operation; split other catalog prints.
-     */
+    private function stampRangeFields(string $start, int $count): array
+    {
+        if (! str_contains($start, ',')) {
+            return ['binStart' => (string) (int) $start, 'binCount' => $count];
+        }
+
+        $bins = array_values(array_unique($this->getStampRange($start, $count)));
+
+        return [
+            'binStart' => $bins === range($bins[0], $bins[0] + count($bins) - 1)
+                ? (string) $bins[0]
+                : implode(',', $bins),
+            'binCount' => count($bins),
+        ];
+    }
+
     private function createStampsFromBinList(array $validation)
     {
         $manual = $validation['manual_product'] ?? null;
@@ -330,115 +338,19 @@ class StampController extends BaseController
             \App\Models\Product::lockForUpdate()->findOrFail($validation['productId']);
         }
         $manualFields = $manual ? ['manual_product' => $manual, 'manual_product_key' => $manual['key']] : [];
-        $binList = array_unique($this->getStampRange($validation['binStart'], $validation['binCount']));
-        $createdStamps = collect();
 
-        if ($manual || ($validation['purpose'] ?? null) === 'reprint') {
-            $bins = array_values($binList);
-            $binStart = $bins === range($bins[0], $bins[0] + count($bins) - 1)
-                ? (string) $bins[0]
-                : implode(',', $bins);
-
-            return collect([SendStamp::create([
-                ...$manualFields,
-                'product_id' => $validation['productId'],
-                'type' => $validation['type'],
-                'date' => $validation['date'],
-                'shift' => $validation['shift'] ?? 1,
-                'binStart' => $binStart,
-                'binCount' => count($bins),
-                'status' => 'approve',
-                'purpose' => $validation['purpose'] ?? null,
-                'manager_id' => Auth()->user()->id,
-                'employee_id' => $validation['employee_id'] ?? Auth()->user()->id,
-                'manager_time' => Carbon::now()->format('H:i:s'),
-            ])]);
-        }
-
-        foreach ($binList as $bin) {
-            $bin = trim($bin);
-
-            $key = [
-                'product_id' => $validation['productId'],
-                'type' => $validation['type'],
-                'date' => $validation['date'],
-                'shift' => $validation['shift'] ?? 1,
-                'binStart' => $bin, // Mỗi bin tách thành record riêng
-                'status' => 'approve',
-                'purpose' => $validation['purpose'] ?? null,
-            ];
-            $values = [
-                'manager_id' => Auth()->user()->id,
-                'employee_id' => $validation['employee_id'] ?? Auth()->user()->id,
-                'manager_time' => Carbon::now()->format('H:i:s'),
-                'binCount' => 1, // Mỗi record chỉ có 1 bin
-            ];
-            $stamp = $manual
-                ? SendStamp::create(array_merge($key, $values, $manualFields))
-                : SendStamp::firstOrCreate($key, $values);
-
-            $createdStamps->push($stamp);
-        }
-
-        return $createdStamps;
-    }
-
-    /**
-     * Split a pending stamp with comma-separated binStart into multiple approved records
-     */
-    private function splitStampIntoBins(SendStamp $originalStamp)
-    {
-        $binList = explode(',', $originalStamp->binStart);
-        $createdStamps = collect();
-
-        foreach ($binList as $bin) {
-            $bin = trim($bin);
-
-            // Tạo record mới cho mỗi bin
-            $newStamp = SendStamp::create([
-                'employee_id' => $originalStamp->employee_id,
-                'product_id' => $originalStamp->product_id,
-                'manager_id' => Auth()->user()->id,
-                'type' => $originalStamp->type,
-                'date' => $originalStamp->date,
-                'shift' => $originalStamp->shift,
-                'binCount' => 1, // Mỗi record chỉ có 1 bin
-                'binStart' => $bin, // Từng số riêng biệt
-                'manager_time' => Carbon::now()->format('H:i:s'),
-                'status' => 'approve',
-                'purpose' => $originalStamp->purpose,
-            ]);
-
-            $createdStamps->push($newStamp);
-        }
-
-        // Xóa record pending gốc
-        $originalStamp->delete();
-
-        Log::info('Stamp split into multiple bins', [
-            'original_stamp_id' => $originalStamp->id,
-            'bins_created' => count($createdStamps),
-        ]);
-
-        DB::commit();
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Stamp approved and split into individual bins successfully',
-            'data' => [
-                'original_stamp_id' => $originalStamp->id,
-                'bins_created' => count($createdStamps),
-                'stamps' => $createdStamps->map(function ($stamp) {
-                    return [
-                        'id' => $stamp->id,
-                        'binStart' => $stamp->binStart,
-                        'binCount' => $stamp->binCount,
-                        'type' => $stamp->type,
-                        'date' => $stamp->date,
-                        'shift' => $stamp->shift,
-                    ];
-                }),
-            ],
-        ], 200);
+        return collect([SendStamp::create([
+            ...$manualFields,
+            ...$this->stampRangeFields($validation['binStart'], $validation['binCount']),
+            'product_id' => $validation['productId'],
+            'type' => $validation['type'],
+            'date' => $validation['date'],
+            'shift' => $validation['shift'] ?? 1,
+            'status' => 'approve',
+            'purpose' => $validation['purpose'] ?? null,
+            'manager_id' => Auth()->user()->id,
+            'employee_id' => $validation['employee_id'] ?? Auth()->user()->id,
+            'manager_time' => Carbon::now()->format('H:i:s'),
+        ])]);
     }
 }
