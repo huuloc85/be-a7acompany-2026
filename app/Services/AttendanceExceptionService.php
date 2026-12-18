@@ -8,6 +8,8 @@ use Illuminate\Support\Collection;
 
 class AttendanceExceptionService
 {
+    private const LATE_GRACE_MINUTES = 10;
+
     public static function rules(): array
     {
         return [
@@ -108,7 +110,7 @@ class AttendanceExceptionService
         if ($scans === []) {
             return $events;
         }
-        if (Carbon::parse($scans[0], 'Asia/Ho_Chi_Minh')->startOfMinute()->gt($start)) {
+        if (Carbon::parse($scans[0], 'Asia/Ho_Chi_Minh')->startOfMinute()->gt($start->copy()->addMinutes(self::LATE_GRACE_MINUTES))) {
             $events[] = ['kind' => 'di_tre', 'time_out' => null, 'time_in' => $scans[0]];
         }
         // A final checkout is only an early departure once the shift has ended.
