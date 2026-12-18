@@ -38,7 +38,7 @@ class ApiRequestContext
                 ]);
             }
 
-            if (app()->environment('local')) {
+            if (app()->environment('local') || config('monitor.enabled')) {
                 try {
                     ApiMonitor::record($request, $response->getStatusCode(), (hrtime(true) - $started) / 1e6, $requestId);
                 } catch (Throwable $error) {

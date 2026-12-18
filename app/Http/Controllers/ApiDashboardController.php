@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\Route;
 
 class ApiDashboardController extends Controller
 {
-    private function local(Request $request): bool
+    private function dashboardEnabled(Request $request): bool
     {
-        return app()->environment('local') && in_array($request->ip(), ['127.0.0.1', '::1'], true);
+        return (app()->environment('local') && in_array($request->ip(), ['127.0.0.1', '::1'], true))
+            || (config('monitor.enabled') && $request->isSecure());
     }
 
     private function allowed(?Employee $user): bool
@@ -24,7 +25,7 @@ class ApiDashboardController extends Controller
 
     public function login(Request $request)
     {
-        abort_unless($this->local($request), 404);
+        abort_unless($this->dashboardEnabled($request), 404);
         $credentials = $request->validate(['phone' => 'required|string', 'password' => 'required|string']);
         if (! Auth::once($credentials) || ! $this->allowed(Auth::user())) {
             return back()->withErrors(['phone' => 'Thông tin đăng nhập không đúng hoặc bạn không có quyền xem lịch sử.']);
@@ -38,7 +39,7 @@ class ApiDashboardController extends Controller
 
     public function logout(Request $request)
     {
-        abort_unless($this->local($request), 404);
+        abort_unless($this->dashboardEnabled($request), 404);
         $request->session()->forget('api_monitor_user');
         $request->session()->regenerate();
 
@@ -47,7 +48,7 @@ class ApiDashboardController extends Controller
 
     public function index(Request $request)
     {
-        if (! $this->local($request)) {
+        if (! $this->dashboardEnabled($request)) {
             return response('A7A API');
         }
 
