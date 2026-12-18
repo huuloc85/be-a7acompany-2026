@@ -15,6 +15,11 @@ class SeptemberAttendanceHours
         $start = max(Carbon::parse($timeIn)->timestamp, $shiftStart->timestamp);
         $end = Carbon::parse($timeOut)->timestamp;
 
+        // Nhóm Kỹ Thuật tính công Ca 1 đến 17:30.
+        if ($shift === 1 && $category === '5') {
+            $end = min($end, $day->copy()->setTime(17, 30)->timestamp);
+        }
+
         // Production breaks are paid; only the one-hour meal break is deducted.
         // Night times are offsets from the date on which the shift starts.
         $breaks = $category === '4'
