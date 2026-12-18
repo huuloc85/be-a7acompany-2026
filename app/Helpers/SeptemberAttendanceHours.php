@@ -36,6 +36,14 @@ class SeptemberAttendanceHours
         }
 
         // Preserve the existing quarter-hour rounding and overtime beyond eight hours.
-        return floor(max(0, $end - $start - $unpaidSeconds) / 900) / 4;
+        $hours = floor(max(0, $end - $start - $unpaidSeconds) / 900) / 4;
+
+        // QC ca ngày và hai nhóm xoay ca tính 8 giờ chính, 1 giờ tăng ca cho ca đủ 12 tiếng.
+        if ($shift === 1 && in_array($category, ['2', '3', '6'], true)
+            && $hours == 11 && $end - $start >= 12 * 3600) {
+            return 9;
+        }
+
+        return $hours;
     }
 }
