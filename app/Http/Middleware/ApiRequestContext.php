@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ApiMonitor;
 use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ class ApiRequestContext
 {
     public function handle(Request $request, Closure $next)
     {
+        $started = hrtime(true);
         // Generate on the server; never trust an arbitrary client log identifier.
         $requestId = (string) Str::uuid();
         Log::withContext(['request_id' => $requestId]);
@@ -34,6 +36,14 @@ class ApiRequestContext
                     'path' => $request->path(),
                     'status' => $response->getStatusCode(),
                 ]);
+            }
+
+            if (app()->environment('local')) {
+                try {
+                    ApiMonitor::record($request, $response->getStatusCode(), (hrtime(true) - $started) / 1e6, $requestId);
+                } catch (Throwable $error) {
+                    report($error);
+                }
             }
 
             return $response;

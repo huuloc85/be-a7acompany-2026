@@ -1,17 +1,9 @@
 <?php
 
+use App\Http\Controllers\ApiDashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    if (! app()->environment('local') || ! in_array(request()->ip(), ['127.0.0.1', '::1'], true)) {
-        return response('A7A API');
-    }
-
-    $routes = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
-        ->sortBy(fn ($route) => $route->uri());
-
-    return view('api', compact('routes'));
-})->name('login');
-
+Route::get('/', [ApiDashboardController::class, 'index'])->name('login');
+Route::post('/monitor/login', [ApiDashboardController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/monitor/logout', [ApiDashboardController::class, 'logout']);
 Route::redirect('/admin/home', '/')->name('admin.home');
