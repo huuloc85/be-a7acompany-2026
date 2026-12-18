@@ -60,15 +60,38 @@ class ApiDashboardController extends Controller
         }
 
         $rows = collect(Cache::store('file')->get(ApiMonitor::KEY, []))->reverse();
-        $latest = [];
-        foreach ($rows as $row) {
-            $latest[$row['method']][$row['uri']] ??= $row;
+        $minute = now()->startOfMinute();
+        $revision = ($rows->first()['id'] ?? 'empty').'-'.$minute->timestamp;
+        if ($request->header('X-Monitor-Revision') === $revision) {
+            return response()->noContent()->header('Cache-Control', 'no-store');
+        }
+
+        $endpoints = $rows->groupBy(fn ($row) => $row['method'].' /'.$row['uri'])
+            ->map(fn ($calls) => [
+                'last' => $calls->first(),
+                'count' => $calls->count(),
+                'errors' => $calls->where('status', '>=', 400)->count(),
+                'average' => $calls->avg('ms'),
+            ]);
+        $slowest = $endpoints->sortByDesc('average')->take(4);
+        $durations = $rows->pluck('ms')->sort()->values();
+        $p95 = $durations->get((int) ceil($rows->count() * 0.95) - 1);
+        $byMinute = $rows->groupBy(fn ($row) => substr($row['time'], 0, 11));
+        $traffic = [];
+        foreach (range(14, 0) as $offset) {
+            $at = $minute->copy()->subMinutes($offset);
+            $calls = $byMinute->get($at->format('d/m H:i'), collect());
+            $traffic[$at->format('H:i')] = [
+                'total' => $calls->count(),
+                'errors' => $calls->where('status', '>=', 400)->count(),
+            ];
         }
 
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
             ->sortBy(fn ($route) => $route->uri());
 
-        return response()->view('api', compact('routes', 'rows', 'latest'))->header('Cache-Control', 'no-store');
+        return response()->view('api', compact('routes', 'rows', 'endpoints', 'revision', 'p95', 'slowest', 'traffic'))
+            ->header('Cache-Control', 'no-store');
     }
 }

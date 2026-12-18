@@ -8,208 +8,429 @@
             * {
                 box-sizing: border-box;
             }
+            :root {
+                --ink: #132a39;
+                --muted: #586d7c;
+                --line: #dce4e9;
+                --accent: #006b65;
+                --red: #b82940;
+            }
             body {
                 margin: 0;
-                background: #f4f6fa;
-                color: #182740;
+                background: #f3f6f8;
+                color: var(--ink);
                 font:
-                    14px/1.5 system-ui,
+                    14px/1.45 system-ui,
                     sans-serif;
+                font-variant-numeric: tabular-nums;
             }
             main,
             nav {
-                width: min(1160px, 94%);
+                width: min(94%, 1440px);
                 margin: auto;
             }
             header {
-                background: #11243e;
+                background: #102b39;
                 color: white;
             }
             nav,
             .bar,
-            form,
-            .filters {
+            .filters,
+            .tabs,
+            .panel-title {
                 display: flex;
                 align-items: center;
                 gap: 12px;
                 flex-wrap: wrap;
             }
             nav {
-                min-height: 66px;
-                padding: 10px 0;
+                height: 60px;
             }
             nav strong {
-                background: #4ee1bb;
-                color: #11243e;
-                padding: 5px 9px;
-                border-radius: 7px;
+                font-size: 19px;
+                letter-spacing: -0.5px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
             }
             nav span {
-                margin-right: auto;
+                border-left: 1px solid #53717b;
+                padding-left: 14px;
+                color: #deebed;
+            }
+            nav form {
+                margin-left: auto;
             }
             button,
             input,
             select {
                 font: inherit;
-                border: 1px solid #d4ddea;
-                background: white;
                 color: inherit;
-                padding: 9px 13px;
-                border-radius: 8px;
-                max-width: 100%;
+                border: 1px solid #ccd7df;
+                background: white;
+                border-radius: 7px;
+                padding: 8px 12px;
+            }
+            button,
+            select {
+                cursor: pointer;
             }
             button {
-                cursor: pointer;
-                font-weight: 600;
-                color: white;
-                background: #1459c7;
-                border-color: transparent;
+                font-weight: 550;
             }
             button:hover {
-                filter: brightness(1.14);
+                background: #edf5f5;
             }
             nav button {
-                background: #294464;
+                background: transparent;
+                border-color: #52707e;
+            }
+            nav button:hover {
+                background: #254656;
+            }
+            button:disabled {
+                opacity: 0.6;
+            }
+            h1,
+            h2,
+            p {
+                margin: 0;
             }
             h1 {
-                font-size: clamp(24px, 4vw, 32px);
-                margin: 0;
-                letter-spacing: -0.8px;
+                font-size: 25px;
+                letter-spacing: -0.7px;
             }
-            p {
-                margin: 4px 0;
-                color: #586b83;
+            h2 {
+                font-size: 16px;
+                letter-spacing: -0.25px;
+            }
+            p,
+            small,
+            #count,
+            #sync {
+                color: var(--muted);
+                font-size: 13px;
             }
             .bar {
-                justify-content: space-between;
-                margin: 30px 0 20px;
+                margin: 24px 0 18px;
+            }
+            .bar > div {
+                margin-right: auto;
+            }
+            #refresh {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .stats,
+            .performance > div,
+            section,
+            dialog {
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                background: white;
             }
             .stats {
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 14px;
+                grid-template-columns: repeat(6, 1fr);
+                padding: 18px 0;
             }
-            article,
-            section,
-            dialog {
-                background: white;
-                border: 1px solid #dae2ec;
-                border-radius: 14px;
-                box-shadow: 0 3px 7px #22395505;
-                padding: 20px;
+            article {
+                padding: 0 20px;
+                color: var(--muted);
+                font-size: 13px;
+            }
+            article + article {
+                border-left: 1px solid var(--line);
             }
             article b {
-                font-size: 29px;
                 display: block;
-                margin-top: 6px;
-                font-variant-numeric: tabular-nums;
+                font-size: 26px;
+                color: var(--ink);
+                margin-top: 4px;
+                letter-spacing: -0.6px;
             }
-            section {
-                margin: 20px 0;
-                padding: 0;
+            article:nth-child(5) b {
+                color: var(--accent);
+            }
+            .performance {
+                display: grid;
+                grid-template-columns: 1.55fr 1fr;
+                gap: 16px;
+                margin: 16px 0;
+            }
+            .performance > div {
+                padding: 18px 22px;
+                min-width: 0;
+            }
+            .panel-title {
+                justify-content: space-between;
+            }
+            .legend {
+                font-size: 12px;
+                color: var(--muted);
+            }
+            .legend i {
+                display: inline-block;
+                width: 9px;
+                height: 9px;
+                border-radius: 2px;
+                background: #12867d;
+                margin: 0 4px 0 10px;
+            }
+            .legend i:last-child,
+            .column .errors {
+                background: #df5260;
+            }
+            .chart {
+                display: flex;
+                height: 152px;
+                align-items: end;
+                gap: 2%;
+                margin: 12px 0 24px;
+                border-bottom: 1px solid var(--line);
+                background: repeating-linear-gradient(to top, transparent 0 37px, #edf1f3 37px 38px);
+            }
+            .column {
+                flex: 1;
+                min-width: 0;
+                text-align: center;
+                position: relative;
+                color: var(--muted);
+                font-size: 12px;
+            }
+            .column i {
+                display: block;
+                background: #12867d;
+                border-radius: 4px 4px 0 0;
+            }
+            .column .errors {
+                position: absolute;
+                bottom: 0;
+                width: 100%;
+                border-radius: 0;
+            }
+            .column time {
+                position: absolute;
+                left: 50%;
+                transform: translateX(-50%);
+                top: calc(100% + 7px);
+            }
+            .slow {
+                border: 0;
+                display: grid;
+                width: 100%;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 5px 12px;
+                padding: 9px 0 4px;
+                text-align: left;
+            }
+            .slow code {
+                white-space: nowrap;
+                text-overflow: ellipsis;
                 overflow: hidden;
             }
+            .slow i {
+                grid-column: 1/-1;
+                height: 4px;
+                background: #e9eff2;
+                border-radius: 4px;
+            }
+            .slow span {
+                display: block;
+                height: 100%;
+                background: #5476ab;
+                border-radius: 4px;
+            }
+            section {
+                overflow: hidden;
+                margin-bottom: 36px;
+            }
+            .tabs {
+                border-bottom: 1px solid var(--line);
+                padding: 0 18px;
+                gap: 20px;
+            }
+            .tabs button {
+                border: 0;
+                border-radius: 0;
+                border-bottom: 3px solid transparent;
+                padding: 14px 2px;
+                color: var(--muted);
+            }
+            .tabs [aria-pressed='true'] {
+                border-color: var(--accent);
+                color: var(--accent);
+            }
             .filters {
-                padding: 18px;
+                padding: 14px 18px;
             }
             .filters input {
                 flex: 1;
                 min-width: 160px;
             }
             .scroll {
-                overflow: auto;
                 max-height: 65vh;
+                overflow: auto;
             }
             table {
-                width: 100%;
                 border-collapse: collapse;
+                width: 100%;
                 text-align: left;
                 white-space: nowrap;
+                font-size: 13px;
             }
             th,
             td {
-                padding: 13px 20px;
-                border-bottom: 1px solid #edf1f6;
+                padding: 12px 16px;
+                border-bottom: 1px solid #edf1f4;
             }
             th {
-                background: #f3f6fa;
-                color: #526683;
+                background: #f7f9fb;
+                color: #506475;
                 position: sticky;
                 top: 0;
+                z-index: 1;
                 font-weight: 600;
             }
             tbody tr:hover {
-                background: #f6faff;
+                background: #f4faf9;
+            }
+            .error-count,
+            button.error-count {
+                color: var(--red);
+                font-weight: 650;
+            }
+            .num {
+                text-align: right;
             }
             code {
-                font-size: 13px;
+                font:
+                    12px/1.5 ui-monospace,
+                    monospace;
+            }
+            .path {
+                border: 0;
+                padding: 0;
+                background: transparent;
+                color: #194d75;
+            }
+            .path:hover {
+                text-decoration: underline;
             }
             em {
-                font: 700 12px monospace;
-                padding: 5px 8px;
-                border-radius: 6px;
-                color: #175cbe;
-                background: #eaf2ff;
+                font: 600 12px system-ui;
+                padding: 4px 7px;
+                border-radius: 5px;
+                background: #eaf0ff;
+                color: #2d58a1;
             }
             .GET,
             .ok {
-                color: #007458;
-                background: #def8ee;
-            }
-            .warning {
-                color: #914600;
-                background: #fff3da;
+                background: #e1f5ef;
+                color: #066754;
             }
             .POST {
-                color: #6943b0;
-                background: #f1ecff;
+                background: #f1eaff;
+                color: #644199;
             }
-            .DELETE,
-            .bad {
-                color: #b7293b;
-                background: #ffebee;
+            .warning {
+                background: #fff3dc;
+                color: #8d4c00;
+            }
+            .bad,
+            .DELETE {
+                background: #ffeaed;
+                color: var(--red);
+            }
+            #empty,
+            .blank {
+                text-align: center;
+                padding: 46px 0;
             }
             dialog {
-                width: min(400px, 94%);
+                width: min(92%, 380px);
                 color: inherit;
+                padding: 28px;
             }
-
+            dialog h2 {
+                font-size: 22px;
+            }
             dialog label,
-            dialog input {
+            dialog input,
+            dialog button {
                 display: block;
                 width: 100%;
+                margin-top: 14px;
             }
             dialog input {
-                margin-top: 5px;
+                margin-top: 4px;
             }
-            h2 {
-                margin: 0 0 14px;
+            dialog button {
+                background: var(--accent);
+                color: white;
             }
-
-            #empty {
-                text-align: center;
-                padding: 32px;
+            dialog button:hover {
+                background: #00544e;
             }
-            @media (max-width: 720px) {
+            @media (max-width: 1100px) {
+                .stats {
+                    grid-template-columns: repeat(3, 1fr);
+                    row-gap: 18px;
+                }
+                .performance {
+                    grid-template-columns: 1fr;
+                }
+            }
+            @media (max-width: 680px) {
                 .stats {
                     grid-template-columns: repeat(2, 1fr);
-                    gap: 8px;
                 }
                 article {
-                    padding: 12px;
+                    padding: 0 12px;
                 }
                 article b {
-                    font-size: 23px;
+                    font-size: 22px;
+                }
+                .bar > div {
+                    width: 100%;
+                }
+                .bar {
+                    justify-content: space-between;
+                }
+                .performance > div {
+                    padding: 14px;
+                }
+                .filters {
+                    gap: 8px;
+                    padding: 12px;
+                }
+                .filters input {
+                    flex-basis: 100%;
+                }
+                .tabs {
+                    gap: 12px;
+                    font-size: 13px;
+                    padding: 0 10px;
+                }
+                .column {
+                    font-size: 10px;
+                }
+                .chart {
+                    gap: 1%;
+                }
+                nav {
+                    gap: 7px;
+                }
+                nav span {
+                    padding-left: 8px;
                 }
                 td,
                 th {
-                    padding: 12px;
+                    padding: 10px;
                 }
-                .filters {
-                    padding: 12px;
-                }
-                nav {
-                    gap: 6px;
+                #count {
+                    font-size: 12px;
                 }
             }
         </style>
@@ -218,7 +439,17 @@
         @isset($routes)
             <header>
                 <nav>
-                    <strong>A7A</strong>
+                    <strong>
+                        <svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true">
+                            <path
+                                d="M1 15h6l5-11 6 20 5-12 3 3h3"
+                                stroke="#59dec1"
+                                stroke-width="3"
+                                stroke-linejoin="round"
+                                fill="none" />
+                        </svg>
+                        A7A
+                    </strong>
                     <span>Quản lý API</span>
                     <form method="post" action="/monitor/logout">
                         @csrf
@@ -229,44 +460,139 @@
             <main>
                 <div class="bar">
                     <div>
-                        <h1>Theo dõi API</h1>
-                        <p>Tối đa 500 lượt gọi gần nhất trên máy này.</p>
+                        <h1>Hiệu suất API</h1>
+                        <p>Tối đa 500 lượt gọi gần nhất · Tự cập nhật mỗi 5 giây</p>
                     </div>
-                    <button onclick="location.reload()">Làm mới</button>
+                    <span id="sync">Cập nhật lúc {{ now()->format('H:i:s') }}</span>
+                    <button id="refresh">
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true">
+                            <path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6" />
+                        </svg>
+                        Làm mới
+                    </button>
                 </div>
-                <div class="stats">
-                    <article>
-                        Tổng số API
-                        <b>{{ $routes->count() }}</b>
-                    </article>
+                <div id="overview" data-revision="{{ $revision }}">
+                    <div class="stats">
+                        <article>
+                            Tổng số API
+                            <b>{{ $routes->count() }}</b>
+                        </article>
 
-                    <article>
-                        Lượt gọi
-                        <b>{{ $rows->count() }}</b>
-                    </article>
-                    <article>
-                        Phản hồi trung bình
-                        <b>{{ $rows->isEmpty() ? '—' : round($rows->avg('ms'), 1).' ms' }}</b>
-                    </article>
-                    <article>
-                        Lỗi 4xx / 5xx
-                        <b>
-                            {{ $rows->whereBetween('status', [400, 499])->count() }} /
-                            {{ $rows->where('status', '>=', 500)->count() }}
-                        </b>
-                    </article>
+                        <article>
+                            Lượt gọi
+                            <b>{{ $rows->count() }}</b>
+                        </article>
+                        <article>
+                            Phản hồi trung bình
+                            <b>{{ $rows->isEmpty() ? '—' : round($rows->avg('ms'), 1).' ms' }}</b>
+                        </article>
+                        <article>
+                            Phản hồi P95
+                            <b title="95% lượt gọi có thời gian phản hồi không vượt quá mức này">
+                                {{ $p95 === null ? '—' : round($p95, 1).' ms' }}
+                            </b>
+                        </article>
+                        <article>
+                            Tỷ lệ thành công
+                            <b title="Tỷ lệ phản hồi HTTP 2xx">
+                                {{ $rows->isEmpty() ? '—' : round(100 * $rows->whereBetween('status', [200, 299])->count() / $rows->count(), 1).'%' }}
+                            </b>
+                        </article>
+                        <article>
+                            Lỗi 4xx / 5xx
+                            <b class="{{ $rows->contains('status', '>=', 400) ? 'error-count' : '' }}">
+                                {{ $rows->whereBetween('status', [400, 499])->count() }} /
+                                {{ $rows->where('status', '>=', 500)->count() }}
+                            </b>
+                        </article>
+                    </div>
+                    <div class="performance">
+                        <div>
+                            <div class="panel-title">
+                                <h2>Lưu lượng theo phút</h2>
+                                <span class="legend">
+                                    <i></i>
+                                    Không lỗi
+                                    <i></i>
+                                    Lỗi 4xx / 5xx
+                                </span>
+                            </div>
+                            <p>15 phút gần nhất</p>
+                            @php
+                                $peak = max(array_column($traffic, 'total'));
+                            @endphp
+
+                            @if ($peak)
+                                <div class="chart">
+                                    @foreach ($traffic as $label => $point)
+                                        <div
+                                            class="column"
+                                            title="{{ $label }} · {{ $point['total'] }} lượt gọi · {{ $point['errors'] }} lỗi">
+                                            {{ $point['total'] ?: '' }}
+                                            <i style="height: {{ 128 * $point['total'] / $peak }}px"></i>
+                                            <i
+                                                class="errors"
+                                                style="height: {{ 128 * $point['errors'] / $peak }}px"></i>
+                                            @if ($loop->index % 3 === 1)
+                                                <time>{{ $label }}</time>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="blank">Chưa ghi nhận lượt gọi trong 15 phút qua.</p>
+                            @endif
+                        </div>
+                        <div>
+                            <h2>API phản hồi chậm nhất</h2>
+                            <p>Thời gian trung bình theo phương thức và đường dẫn</p>
+                            @forelse ($slowest as $endpoint => $metrics)
+                                <button class="slow" data-endpoint="{{ $endpoint }}">
+                                    <code title="{{ $endpoint }}">{{ $endpoint }}</code>
+                                    <b>{{ round($metrics['average'], 1) }} ms</b>
+                                    <i>
+                                        <span
+                                            style="
+                                                width: {{ 100 * $metrics['average'] / max(0.01, $slowest->first()['average']) }}%;
+                                            "></span>
+                                    </i>
+                                </button>
+                            @empty
+                                <p class="blank">Chưa có dữ liệu.</p>
+                            @endforelse
+                        </div>
+                    </div>
                 </div>
                 <section>
+                    <div class="tabs" id="mode">
+                        <button data-mode="catalog" aria-pressed="true">Danh sách API</button>
+                        <button data-mode="logs" aria-pressed="false">Nhật ký API</button>
+                        <button data-mode="errors" aria-pressed="false">Chỉ xem lỗi</button>
+                    </div>
                     <div class="filters">
-                        <select id="mode" aria-label="Nội dung">
-                            <option value="catalog">Danh sách API</option>
-                            <option value="logs">Nhật ký API</option>
-                            <option value="errors">Chỉ xem lỗi</option>
-                        </select>
                         <input
                             type="search"
                             placeholder="Tìm đường dẫn, phương thức, mã yêu cầu…"
                             aria-label="Tìm API" />
+                        <select id="method" aria-label="Phương thức">
+                            <option value="">Mọi phương thức</option>
+                            @foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as $method)
+                                <option>{{ $method }}</option>
+                            @endforeach
+                        </select>
+                        <select id="status" aria-label="Mã HTTP">
+                            <option value="">Mọi mã HTTP</option>
+                            @foreach ([2, 3, 4, 5] as $group)
+                                <option value="{{ $group }}">{{ $group }}xx</option>
+                            @endforeach
+                        </select>
                         <span id="count"></span>
                     </div>
                     <div class="scroll">
@@ -276,24 +602,30 @@
                                     <th>Phương thức</th>
                                     <th>Đường dẫn</th>
                                     <th>Tình trạng gần nhất</th>
+                                    <th class="num">Lượt gọi</th>
+                                    <th class="num">Lỗi</th>
+                                    <th class="num">Trung bình</th>
                                     <th>Xử lý</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($routes as $route)
-                                    <tr>
-                                        <td>
-                                            <em class="{{ $route->methods()[0] }}">
-                                                {{ implode(', ', array_diff($route->methods(), ['HEAD'])) }}
-                                            </em>
-                                        </td>
-                                        <td><code>/{{ $route->uri() }}</code></td>
-                                        <td>
-                                            @php
-                                                $last = $latest[$route->methods()[0]][$route->uri()] ?? null;
-                                                $status = $last['status'] ?? null;
-                                            @endphp
+                                    @php
+                                        $method = $route->methods()[0];
+                                        $endpoint = $method.' /'.$route->uri();
+                                        $metrics = $endpoints->get($endpoint);
+                                        $last = $metrics['last'] ?? null;
+                                        $status = $last['status'] ?? null;
+                                    @endphp
 
+                                    <tr data-method="{{ $method }}" data-status="{{ $status }}">
+                                        <td><em class="{{ $method }}">{{ $method }}</em></td>
+                                        <td>
+                                            <button class="path" data-endpoint="{{ $endpoint }}" title="Xem nhật ký">
+                                                <code>/{{ $route->uri() }}</code>
+                                            </button>
+                                        </td>
+                                        <td>
                                             @if ($last)
                                                 <em
                                                     class="{{ $status >= 500 ? 'bad' : ($status >= 400 ? 'warning' : ($status < 300 ? 'ok' : '')) }}"
@@ -313,6 +645,21 @@
                                                 <span style="color: #586b83">Chưa có dữ liệu</span>
                                             @endif
                                         </td>
+                                        <td class="num">{{ $metrics['count'] ?? 0 }}</td>
+                                        <td class="num">
+                                            @if (! empty($metrics['errors']))
+                                                <button
+                                                    class="path error-count"
+                                                    data-mode="errors"
+                                                    data-endpoint="{{ $endpoint }}"
+                                                    title="Xem lỗi của API">
+                                                    {{ $metrics['errors'] }}
+                                                </button>
+                                            @else
+                                                0
+                                            @endif
+                                        </td>
+                                        <td class="num">{{ $metrics ? round($metrics['average'], 1).' ms' : '—' }}</td>
                                         <td>{{ class_basename($route->getActionName()) }}</td>
                                     </tr>
                                 @endforeach
@@ -331,7 +678,11 @@
                             </thead>
                             <tbody>
                                 @foreach ($rows as $row)
-                                    <tr data-error="{{ (int) ($row['status'] >= 400) }}">
+                                    <tr
+                                        data-method="{{ $row['method'] }}"
+                                        data-status="{{ $row['status'] }}"
+                                        data-endpoint="{{ $row['method'].' /'.$row['uri'] }}"
+                                        data-error="{{ (int) ($row['status'] >= 400) }}">
                                         <td>{{ $row['time'] }}</td>
                                         <td>
                                             <em class="{{ $row['method'] }}">{{ $row['method'] }}</em>
@@ -355,26 +706,89 @@
                 </section>
             </main>
             <script>
-                const mode = document.querySelector('#mode')
+                let mode = 'catalog'
+                let endpoint = ''
+                const method = document.querySelector('#method')
+                const statusFilter = document.querySelector('#status')
+                const tabs = document.querySelectorAll('.tabs button')
                 const search = document.querySelector('[type=search]')
                 function filterRows() {
+                    for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.mode === mode)
                     let count = 0
-                    const target = mode.value === 'catalog' ? 'catalog' : 'logs'
+                    for (const option of statusFilter.options) {
+                        option.disabled = mode === 'errors' && ['2', '3'].includes(option.value)
+                    }
+                    const target = mode === 'catalog' ? 'catalog' : 'logs'
                     const query = search.value.trim().toLowerCase()
                     for (const table of document.querySelectorAll('table')) {
                         table.hidden = table.id !== target
                         if (table.hidden) continue
                         for (const row of table.tBodies[0].rows) {
                             row.hidden =
-                                (mode.value === 'errors' && row.dataset.error !== '1') ||
-                                !row.textContent.toLowerCase().includes(query)
+                                (mode === 'errors' && row.dataset.error !== '1') ||
+                                (method.value && row.dataset.method !== method.value) ||
+                                (statusFilter.value && !row.dataset.status.startsWith(statusFilter.value)) ||
+                                (endpoint
+                                    ? row.dataset.endpoint !== endpoint
+                                    : !row.textContent.toLowerCase().replace(/\s+/g, ' ').includes(query))
                             if (!row.hidden) count++
                         }
                     }
                     document.querySelector('#count').textContent = count + ' kết quả'
                     document.querySelector('#empty').hidden = count > 0
                 }
-                mode.onchange = search.oninput = filterRows
+                const refresh = document.querySelector('#refresh')
+                const sync = document.querySelector('#sync')
+                async function updateDashboard() {
+                    if (document.hidden || refresh.disabled) return
+                    refresh.disabled = true
+                    try {
+                        const response = await fetch('/', {
+                            cache: 'no-store',
+                            headers: { 'X-Monitor-Revision': document.querySelector('#overview').dataset.revision },
+                            signal: AbortSignal.timeout(15000),
+                        })
+                        if (!response.ok) throw new Error()
+                        if (response.status !== 204) {
+                            const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+                            if (!page.querySelector('#overview')) {
+                                location.reload()
+                                return
+                            }
+                            const panel = document.querySelector('.scroll')
+                            const { scrollTop, scrollLeft } = panel
+                            for (const selector of ['#overview', '#catalog tbody', '#logs tbody']) {
+                                document.querySelector(selector).replaceWith(page.querySelector(selector))
+                            }
+                            filterRows()
+                            panel.scrollTo(scrollLeft, scrollTop)
+                        }
+                        sync.textContent = 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN')
+                    } catch {
+                        sync.textContent = 'Chưa cập nhật được. Sẽ thử lại sau 5 giây.'
+                    } finally {
+                        refresh.disabled = false
+                    }
+                }
+                refresh.onclick = updateDashboard
+                document.addEventListener('visibilitychange', updateDashboard)
+                setInterval(updateDashboard, 5000)
+                document.querySelector('main').addEventListener('click', (event) => {
+                    const button = event.target.closest('button[data-mode],button[data-endpoint]')
+                    if (!button) return
+                    mode = button.dataset.mode || 'logs'
+                    endpoint = button.dataset.endpoint || ''
+                    search.value = endpoint
+                    method.value = statusFilter.value = ''
+                    filterRows()
+                    document.querySelector('.scroll').scrollTo(0, 0)
+                    if (endpoint) document.querySelector('section').scrollIntoView({ block: 'start' })
+                })
+                search.oninput = () => {
+                    endpoint = ''
+                    filterRows()
+                }
+                method.onchange = statusFilter.onchange = filterRows
                 filterRows()
             </script>
         @else
