@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Services\ApiMonitor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 class ApiDashboardController extends Controller
@@ -59,39 +59,88 @@ class ApiDashboardController extends Controller
             return response()->view('api')->header('Cache-Control', 'no-store');
         }
 
-        $rows = collect(Cache::store('file')->get(ApiMonitor::KEY, []))->reverse();
-        $minute = now()->startOfMinute();
-        $revision = ($rows->first()['id'] ?? 'empty').'-'.$minute->timestamp;
+        $today = today();
+        $oldest = $today->copy()->subDays(29);
+        $date = $request->query('date', $today->toDateString());
+        if (! is_string($date) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)
+            || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8), (int) substr($date, 0, 4))
+            || $date < $oldest->toDateString() || $date > $today->toDateString()) {
+            return redirect('/');
+        }
+
+        if ($request->query('export') === 'errors') {
+            return response()->streamDownload(function () use ($date) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['Ngày', 'Giờ', 'Phương thức', 'Đường dẫn', 'HTTP', 'Phản hồi (ms)', 'Mã yêu cầu'], ',', '"', '');
+                foreach (ApiMonitor::entries($date) as $row) {
+                    if ($row['status'] >= 400) {
+                        fputcsv($out, [$date, substr($row['time'], 6), $row['method'], '/'.$row['uri'], $row['status'], $row['ms'], $row['id']], ',', '"', '');
+                    }
+                }
+                fclose($out);
+            }, "loi-api-{$date}.csv", ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+        }
+
+        $revision = $date.'-'.ApiMonitor::size($date);
         if ($request->header('X-Monitor-Revision') === $revision) {
             return response()->noContent()->header('Cache-Control', 'no-store');
         }
 
-        $endpoints = $rows->groupBy(fn ($row) => $row['method'].' /'.$row['uri'])
-            ->map(fn ($calls) => [
-                'last' => $calls->first(),
-                'count' => $calls->count(),
-                'errors' => $calls->where('status', '>=', 400)->count(),
-                'average' => $calls->avg('ms'),
-            ]);
-        $slowest = $endpoints->sortByDesc('average')->take(4);
-        $durations = $rows->pluck('ms')->sort()->values();
-        $p95 = $durations->get((int) ceil($rows->count() * 0.95) - 1);
-        $byMinute = $rows->groupBy(fn ($row) => substr($row['time'], 0, 11));
-        $traffic = [];
-        foreach (range(14, 0) as $offset) {
-            $at = $minute->copy()->subMinutes($offset);
-            $calls = $byMinute->get($at->format('d/m H:i'), collect());
-            $traffic[$at->format('H:i')] = [
-                'total' => $calls->count(),
-                'errors' => $calls->where('status', '>=', 400)->count(),
-            ];
+        $daily = [];
+        for ($day = Carbon::parse($date); $day >= $oldest && count($daily) < 7; $day->subDay()) {
+            $key = $day->toDateString();
+            $summary = ApiMonitor::report($key);
+            $daily[$key] = array_intersect_key($summary, array_flip(['count', 'success', 'ms', 'client', 'server']));
+            if ($key === $date) {
+                $report = $summary;
+            }
         }
+        $total = $report['count'];
+        $split = $total % 500;
+        $rows = collect(array_merge(array_slice($report['rows'], $split), array_slice($report['rows'], 0, $split)))->reverse();
+        $endpoints = collect($report['endpoints']);
+        $slowest = $endpoints->sortByDesc('average')->take(4);
+        $traffic = $report['traffic'];
+        $p95 = null;
+        $rank = ceil($total * 0.95);
+        ksort($report['durations']);
+        foreach ($report['durations'] as $duration => $count) {
+            $rank -= $count;
+            if ($rank <= 0) {
+                $p95 = $duration / 10;
+                break;
+            }
+        }
+
+        $issues = [];
+        foreach ($report['issues'] as $api => $codes) {
+            foreach ($codes as $status => $issue) {
+                $rate = 100 * $issue['count'] / $endpoints[$api]['count'];
+                $priority = match (true) {
+                    $status >= 500 => 1,
+                    $status === 429 || ($issue['count'] >= 5 && $rate >= 10) => 2,
+                    default => 3,
+                };
+                $advice = match ($status) {
+                    401, 419 => 'Kiểm tra phiên đăng nhập và thời hạn token.',
+                    403 => 'Đối chiếu quyền của tài khoản với quyền API.',
+                    404, 405 => 'Kiểm tra đường dẫn, phương thức và mã bản ghi.',
+                    409 => 'Đối chiếu trạng thái và dữ liệu trùng trước khi gửi lại.',
+                    429 => 'Kiểm tra tần suất gọi và giới hạn truy cập.',
+                    502, 503, 504 => 'Kiểm tra dịch vụ phụ thuộc, tải máy chủ và thời gian chờ.',
+                    default => $status >= 500 ? 'Tra mã yêu cầu trong log Laravel và kiểm tra ngoại lệ.' : 'Đối chiếu dữ liệu gửi lên với quy tắc kiểm tra của API.',
+                };
+                $issues[] = $issue + compact('api', 'status', 'rate', 'priority', 'advice');
+            }
+        }
+        usort($issues, fn ($a, $b) => [$a['priority'], -$a['count']] <=> [$b['priority'], -$b['count']]);
 
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
             ->sortBy(fn ($route) => $route->uri());
 
-        return response()->view('api', compact('routes', 'rows', 'endpoints', 'revision', 'p95', 'slowest', 'traffic'))
+        return response()->view('api', compact('date', 'oldest', 'today', 'daily', 'report', 'total', 'issues', 'routes', 'rows', 'endpoints', 'revision', 'p95', 'slowest', 'traffic'))
             ->header('Cache-Control', 'no-store');
     }
 }

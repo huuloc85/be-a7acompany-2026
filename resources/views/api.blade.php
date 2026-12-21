@@ -433,6 +433,99 @@
                     font-size: 12px;
                 }
             }
+            .report {
+                margin: 16px 0;
+                border: 1px solid var(--line);
+                background: white;
+                border-radius: 12px;
+                overflow: hidden;
+            }
+            .report .panel-title {
+                padding: 16px 20px;
+            }
+            .report .scroll {
+                max-height: 420px;
+            }
+            .report td {
+                vertical-align: top;
+            }
+            .report small {
+                display: block;
+                margin-top: 4px;
+            }
+            .report a {
+                color: var(--accent);
+                font-weight: 600;
+            }
+            .report tr.current {
+                background: #e8f6f4;
+            }
+            .report .wrap {
+                white-space: normal;
+                min-width: 210px;
+                overflow-wrap: anywhere;
+            }
+            .report code {
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .report progress {
+                accent-color: var(--red);
+                display: block;
+                width: 90px;
+                height: 8px;
+            }
+            .report .note {
+                padding: 12px 20px;
+                border-top: 1px solid var(--line);
+            }
+            @media print {
+                @page {
+                    size: A4 landscape;
+                    margin: 10mm;
+                }
+                header,
+                .bar a,
+                .bar form,
+                .bar button,
+                #sync,
+                section {
+                    display: none;
+                }
+                main {
+                    width: 100%;
+                }
+                body {
+                    background: white;
+                }
+                .report,
+                .report .scroll {
+                    max-height: none;
+                    overflow: visible;
+                }
+                .report tr,
+                .performance,
+                .stats {
+                    break-inside: avoid;
+                }
+                .report td,
+                .report th,
+                .report small,
+                .report code {
+                    font-size: 10px;
+                    padding: 4px;
+                    white-space: normal;
+                }
+                .stats {
+                    grid-template-columns: repeat(6, 1fr);
+                }
+                .performance {
+                    grid-template-columns: 1.5fr 1fr;
+                }
+                * {
+                    print-color-adjust: exact;
+                }
+            }
         </style>
     </head>
     <body>
@@ -461,8 +554,28 @@
                 <div class="bar">
                     <div>
                         <h1>Hiệu suất API</h1>
-                        <p>Tối đa 500 lượt gọi gần nhất · Tự cập nhật mỗi 5 giây</p>
+                        <p>
+                            {{ date('d/m/Y', strtotime($date)) }} · Giờ Việt Nam ·
+                            {{ $date === $today->toDateString() ? 'Tự cập nhật mỗi 5 giây' : 'Báo cáo theo ngày' }}
+                        </p>
                     </div>
+                    <form action="/" method="get">
+                        <label>
+                            Ngày
+                            <input
+                                type="date"
+                                name="date"
+                                min="{{ $oldest->toDateString() }}"
+                                max="{{ $today->toDateString() }}"
+                                value="{{ $date }}"
+                                required />
+                        </label>
+                        <button>Xem</button>
+                    </form>
+                    <a href="/?date={{ $date }}&amp;export=errors" style="color: var(--accent); font-weight: 600">
+                        Xuất lỗi CSV
+                    </a>
+                    <button onclick="window.print()">In báo cáo</button>
                     <span id="sync">Cập nhật lúc {{ now()->format('H:i:s') }}</span>
                     <button id="refresh">
                         <svg
@@ -487,11 +600,11 @@
 
                         <article>
                             Lượt gọi
-                            <b>{{ $rows->count() }}</b>
+                            <b>{{ $total }}</b>
                         </article>
                         <article>
                             Phản hồi trung bình
-                            <b>{{ $rows->isEmpty() ? '—' : round($rows->avg('ms'), 1).' ms' }}</b>
+                            <b>{{ $rows->isEmpty() ? '—' : round($report['ms'] / $total, 1).' ms' }}</b>
                         </article>
                         <article>
                             Phản hồi P95
@@ -502,21 +615,21 @@
                         <article>
                             Tỷ lệ thành công
                             <b title="Tỷ lệ phản hồi HTTP 2xx">
-                                {{ $rows->isEmpty() ? '—' : round(100 * $rows->whereBetween('status', [200, 299])->count() / $rows->count(), 1).'%' }}
+                                {{ $rows->isEmpty() ? '—' : round(100 * $report['success'] / $total, 1).'%' }}
                             </b>
                         </article>
                         <article>
                             Lỗi 4xx / 5xx
-                            <b class="{{ $rows->contains('status', '>=', 400) ? 'error-count' : '' }}">
-                                {{ $rows->whereBetween('status', [400, 499])->count() }} /
-                                {{ $rows->where('status', '>=', 500)->count() }}
+                            <b class="{{ count($issues) ? 'error-count' : '' }}">
+                                {{ $report['client'] }} /
+                                {{ $report['server'] }}
                             </b>
                         </article>
                     </div>
                     <div class="performance">
                         <div>
                             <div class="panel-title">
-                                <h2>Lưu lượng theo phút</h2>
+                                <h2>Lưu lượng theo giờ</h2>
                                 <span class="legend">
                                     <i></i>
                                     Không lỗi
@@ -524,7 +637,7 @@
                                     Lỗi 4xx / 5xx
                                 </span>
                             </div>
-                            <p>15 phút gần nhất</p>
+                            <p>Số lượt gọi ghi nhận trong ngày</p>
                             @php
                                 $peak = max(array_column($traffic, 'total'));
                             @endphp
@@ -534,20 +647,20 @@
                                     @foreach ($traffic as $label => $point)
                                         <div
                                             class="column"
-                                            title="{{ $label }} · {{ $point['total'] }} lượt gọi · {{ $point['errors'] }} lỗi">
+                                            title="{{ $label }}h · {{ $point['total'] }} lượt gọi · {{ $point['errors'] }} lỗi">
                                             {{ $point['total'] ?: '' }}
                                             <i style="height: {{ 128 * $point['total'] / $peak }}px"></i>
                                             <i
                                                 class="errors"
                                                 style="height: {{ 128 * $point['errors'] / $peak }}px"></i>
-                                            @if ($loop->index % 3 === 1)
-                                                <time>{{ $label }}</time>
+                                            @if ($loop->index % 4 === 1)
+                                                <time>{{ $label }}h</time>
                                             @endif
                                         </div>
                                     @endforeach
                                 </div>
                             @else
-                                <p class="blank">Chưa ghi nhận lượt gọi trong 15 phút qua.</p>
+                                <p class="blank">Chưa ghi nhận lượt gọi trong ngày này.</p>
                             @endif
                         </div>
                         <div>
@@ -569,8 +682,119 @@
                             @endforelse
                         </div>
                     </div>
+                    <div class="report">
+                        <div class="panel-title">
+                            <h2>So sánh theo ngày</h2>
+                            <p>Chọn ngày để xem báo cáo chi tiết</p>
+                        </div>
+                        <div class="scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ngày</th>
+                                        <th>Lượt gọi</th>
+                                        <th>Thành công</th>
+                                        <th>Trung bình</th>
+                                        <th>Lỗi 4xx</th>
+                                        <th>Lỗi 5xx</th>
+                                        <th>Tỷ lệ lỗi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($daily as $day => $item)
+                                        <tr class="{{ $day === $date ? 'current' : '' }}">
+                                            <td>
+                                                <a href="/?date={{ $day }}">{{ date('d/m/Y', strtotime($day)) }}</a>
+                                            </td>
+                                            @if ($item['count'])
+                                                @php
+                                                    $rate = round(100 * ($item['client'] + $item['server']) / $item['count'], 2);
+                                                @endphp
+
+                                                <td>{{ number_format($item['count'], 0, ',', '.') }}</td>
+                                                <td>{{ round(100 * $item['success'] / $item['count'], 2) }}%</td>
+                                                <td>{{ round($item['ms'] / $item['count'], 1) }} ms</td>
+                                                <td>{{ $item['client'] }}</td>
+                                                <td class="{{ $item['server'] ? 'error-count' : '' }}">
+                                                    {{ $item['server'] }}
+                                                </td>
+                                                <td>
+                                                    {{ $rate }}%
+                                                    <progress value="{{ $rate }}" max="100"></progress>
+                                                </td>
+                                            @else
+                                                <td colspan="6">Chưa có dữ liệu</td>
+                                            @endif
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="report">
+                        <div class="panel-title">
+                            <h2>Phân tích lỗi · {{ count($issues) }} nhóm</h2>
+                            <p>Tỷ lệ tính trên số lượt gọi của từng API trong ngày</p>
+                        </div>
+                        <div class="scroll">
+                            @if (count($issues))
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ưu tiên</th>
+                                            <th>API và mã HTTP</th>
+                                            <th>Lỗi / lượt gọi</th>
+                                            <th>Lần đầu và gần nhất</th>
+                                            <th>Hướng kiểm tra</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($issues as $issue)
+                                            <tr>
+                                                <td>
+                                                    <em class="{{ ['', 'bad', 'warning', 'ok'][$issue['priority']] }}">
+                                                        P{{ $issue['priority'] }}
+                                                    </em>
+                                                </td>
+                                                <td class="wrap">
+                                                    <b>HTTP {{ $issue['status'] }}</b>
+                                                    <small><code>{{ $issue['api'] }}</code></small>
+                                                </td>
+                                                <td>
+                                                    <b>
+                                                        {{ $issue['count'] }} /
+                                                        {{ $endpoints[$issue['api']]['count'] }}
+                                                    </b>
+                                                    <small>{{ round($issue['rate'], 2) }}%</small>
+                                                </td>
+                                                <td>
+                                                    {{ substr($issue['first'], 6) }} –
+                                                    {{ substr($issue['last']['time'], 6) }}
+                                                    <small>{{ $issue['last']['ms'] }} ms · Mã yêu cầu gần nhất</small>
+                                                    <code>{{ $issue['last']['id'] }}</code>
+                                                </td>
+                                                <td class="wrap">{{ $issue['advice'] }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            @else
+                                <p class="blank">
+                                    {{ $total ? 'Không ghi nhận lỗi HTTP 4xx hoặc 5xx trong ngày.' : 'Chưa có dữ liệu để đánh giá.' }}
+                                </p>
+                            @endif
+                        </div>
+                        <p class="note">
+                            P1 · Kiểm tra ngay lỗi máy chủ 5xx. P2 · HTTP 429 hoặc lỗi 4xx cùng mã xảy ra ít nhất 5 lần
+                            và chiếm từ 10% lượt gọi của API. P3 · Theo dõi các lỗi 4xx còn lại.
+                        </p>
+                    </div>
                 </div>
                 <section>
+                    <p style="padding: 16px 18px 0">
+                        Danh sách API thống kê cả ngày. Nhật ký và bộ lọc lỗi hiển thị tối đa 500 lượt gọi gần nhất của
+                        ngày đã chọn. Chọn “Xuất lỗi CSV” để lấy toàn bộ lượt lỗi trong ngày.
+                    </p>
                     <div class="tabs" id="mode">
                         <button data-mode="catalog" aria-pressed="true">Danh sách API</button>
                         <button data-mode="logs" aria-pressed="false">Nhật ký API</button>
@@ -720,7 +944,7 @@
                     }
                     const target = mode === 'catalog' ? 'catalog' : 'logs'
                     const query = search.value.trim().toLowerCase()
-                    for (const table of document.querySelectorAll('table')) {
+                    for (const table of document.querySelectorAll('section table')) {
                         table.hidden = table.id !== target
                         if (table.hidden) continue
                         for (const row of table.tBodies[0].rows) {
@@ -743,7 +967,7 @@
                     if (document.hidden || refresh.disabled) return
                     refresh.disabled = true
                     try {
-                        const response = await fetch('/', {
+                        const response = await fetch(location.href, {
                             cache: 'no-store',
                             headers: { 'X-Monitor-Revision': document.querySelector('#overview').dataset.revision },
                             signal: AbortSignal.timeout(15000),
@@ -751,17 +975,28 @@
                         if (!response.ok) throw new Error()
                         if (response.status !== 204) {
                             const page = new DOMParser().parseFromString(await response.text(), 'text/html')
-                            if (!page.querySelector('#overview')) {
+                            if (
+                                !page.querySelector('#overview') ||
+                                page.querySelector('[name=date]').defaultValue !==
+                                    document.querySelector('[name=date]').defaultValue
+                            ) {
                                 location.reload()
                                 return
                             }
-                            const panel = document.querySelector('.scroll')
+                            const panel = document.querySelector('section .scroll')
                             const { scrollTop, scrollLeft } = panel
+                            const positions = Array.from(document.querySelectorAll('.report .scroll'), (el) => [
+                                el.scrollLeft,
+                                el.scrollTop,
+                            ])
                             for (const selector of ['#overview', '#catalog tbody', '#logs tbody']) {
                                 document.querySelector(selector).replaceWith(page.querySelector(selector))
                             }
                             filterRows()
                             panel.scrollTo(scrollLeft, scrollTop)
+                            document
+                                .querySelectorAll('.report .scroll')
+                                .forEach((el, i) => el.scrollTo(...positions[i]))
                         }
                         sync.textContent = 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN')
                     } catch {
@@ -772,7 +1007,8 @@
                 }
                 refresh.onclick = updateDashboard
                 document.addEventListener('visibilitychange', updateDashboard)
-                setInterval(updateDashboard, 5000)
+                if (document.querySelector('[name=date]').defaultValue === document.querySelector('[name=date]').max)
+                    setInterval(updateDashboard, 5000)
                 document.querySelector('main').addEventListener('click', (event) => {
                     const button = event.target.closest('button[data-mode],button[data-endpoint]')
                     if (!button) return
@@ -781,7 +1017,7 @@
                     search.value = endpoint
                     method.value = statusFilter.value = ''
                     filterRows()
-                    document.querySelector('.scroll').scrollTo(0, 0)
+                    document.querySelector('section .scroll').scrollTo(0, 0)
                     if (endpoint) document.querySelector('section').scrollIntoView({ block: 'start' })
                 })
                 search.oninput = () => {
