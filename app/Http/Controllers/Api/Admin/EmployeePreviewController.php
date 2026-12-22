@@ -15,9 +15,14 @@ class EmployeePreviewController extends Controller
         $actor = $request->user();
         $parent = $actor?->currentAccessToken();
         abort_unless($actor instanceof Employee && $parent instanceof PersonalAccessToken && $service->isSuperAdmin($actor), 403);
-        $data = $request->validate(['employee_id' => ['required', 'string'], 'password' => ['required', 'string', 'max:255'], 'sandbox' => ['sometimes', 'boolean']]);
+        $sandbox = $request->boolean('sandbox');
+        $data = $request->validate([
+            'employee_id' => ['required', 'string'],
+            'sandbox' => ['sometimes', 'boolean'],
+            'password' => $sandbox ? ['exclude'] : ['required', 'string', 'max:255'],
+        ]);
 
-        return response()->json($service->start($actor, $parent, $data['employee_id'], $data['password'], $request->boolean('sandbox')));
+        return response()->json($service->start($actor, $parent, $data['employee_id'], $data['password'] ?? null, $sandbox));
     }
 
     public function destroy()

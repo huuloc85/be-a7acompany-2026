@@ -14,10 +14,10 @@ class EmployeePreviewService
 {
     public const PREFIX = 'employee-preview_';
 
-    public function start(Employee $actor, PersonalAccessToken $parent, string $employeeId, string $password, bool $sandbox = false): array
+    public function start(Employee $actor, PersonalAccessToken $parent, string $employeeId, ?string $password, bool $sandbox = false): array
     {
         abort_unless($this->isSuperAdmin($actor) && (string) $parent->tokenable_id === (string) $actor->id && $parent->tokenable_type === $actor->getMorphClass() && $this->validToken($parent), 403);
-        if (! Hash::check($password, $actor->password)) {
+        if (! $sandbox && ($password === null || ! Hash::check($password, $actor->password))) {
             throw ValidationException::withMessages(['password' => 'Mật khẩu quản trị không đúng.']);
         }
         $employee = Employee::findOrFail($employeeId);
