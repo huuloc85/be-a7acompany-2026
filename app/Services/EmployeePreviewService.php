@@ -14,7 +14,7 @@ class EmployeePreviewService
 {
     public const PREFIX = 'employee-preview_';
 
-    public function start(Employee $actor, PersonalAccessToken $parent, string $employeeId, string $password): array
+    public function start(Employee $actor, PersonalAccessToken $parent, string $employeeId, string $password, bool $sandbox = false): array
     {
         abort_unless($this->isSuperAdmin($actor) && (string) $parent->tokenable_id === (string) $actor->id && $parent->tokenable_type === $actor->getMorphClass() && $this->validToken($parent), 403);
         if (! Hash::check($password, $actor->password)) {
@@ -28,6 +28,7 @@ class EmployeePreviewService
         }
         $secret = self::PREFIX.Str::random(64);
         $session = [
+            'sandbox' => $sandbox,
             'actor_id' => (string) $actor->id,
             'parent_token_id' => $parent->id,
             'employee_id' => (string) $employee->id,
@@ -35,7 +36,7 @@ class EmployeePreviewService
         ];
         // Never issue a normal employee token or revoke an employee's sessions.
         $payload = $this->payload($employee, $session);
-        $this->audit($actor, $employee, 'Bắt đầu xem', $session['expires_at']);
+        $this->audit($actor, $employee, 'Bắt đầu', $session);
         Cache::put($this->key($secret), $session, $expiresAt);
 
         return ['token' => $secret, ...$payload];
@@ -60,7 +61,7 @@ class EmployeePreviewService
     public function stop(string $secret, array $context): void
     {
         Cache::forget($this->key($secret));
-        $this->audit($context['actor'], $context['employee'], 'Kết thúc xem', $context['session']['expires_at']);
+        $this->audit($context['actor'], $context['employee'], 'Kết thúc', $context['session']);
     }
 
     public function payload(Employee $employee, array $session): array
@@ -77,6 +78,7 @@ class EmployeePreviewService
             'permissions' => $permissions,
             'session_id' => null,
             'auth_channel_name' => null,
+            'sandbox' => $session['sandbox'] ?? false,
             'preview_expires_at' => $session['expires_at'],
         ];
     }
@@ -106,14 +108,15 @@ class EmployeePreviewService
         return 'employee-preview:'.hash('sha256', $secret);
     }
 
-    private function audit(Employee $actor, Employee $employee, string $action, string $expiresAt): void
+    private function audit(Employee $actor, Employee $employee, string $action, array $session): void
     {
+        $mode = ($session['sandbox'] ?? false) ? 'kiểm thử' : 'chỉ xem';
         LoginHistory::create([
             'employee_id' => $actor->id,
             'employee_code' => $actor->id,
             'employee_name' => $actor->name,
             'activity_type' => 'Xem với tư cách nhân viên',
-            'description' => "$action: {$employee->name} ({$employee->id}). Chỉ xem; hết hạn $expiresAt.",
+            'description' => "$action $mode: {$employee->name} ({$employee->id}). Hết hạn {$session['expires_at']}.",
             'date' => now()->toDateString(),
             'month_history' => now()->format('Y-m'),
             'login_count' => 1,
