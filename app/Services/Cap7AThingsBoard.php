@@ -100,15 +100,15 @@ class Cap7AThingsBoard
             return ['enabled' => false, 'online' => false, 'state' => null];
         }
         $data = $this->request('get', '/api/plugins/telemetry/DEVICE/'.$device.'/values/timeseries',
-            ['keys' => 'cap7a_launcher,cap7a_launcher_online']);
-        $record = $data['cap7a_launcher'][0] ?? [];
+            ['keys' => $this->system->product.'_launcher,'.$this->system->product.'_launcher_online']);
+        $record = $data[$this->system->product.'_launcher'][0] ?? [];
         $state = $record['value'] ?? null;
         $state = is_string($state) ? json_decode($state, true) : $state;
         $valid = is_array($state) && ($state['schema'] ?? null) === 1 && ($state['system'] ?? null) === $this->system->id
             && is_string($state['session_id'] ?? null) && Str::isUuid($state['session_id'])
             && is_int($state['sampled_at_ms'] ?? null) && is_bool($state['app_running'] ?? null)
             && is_bool($state['desktop_ready'] ?? null);
-        $online = $data['cap7a_launcher_online'][0] ?? [];
+        $online = $data[$this->system->product.'_launcher_online'][0] ?? [];
         $now = now()->getTimestampMs();
         $fresh = $valid && is_numeric($record['ts'] ?? null)
             && $now - $record['ts'] >= -5000 && $now - $record['ts'] <= 15000
@@ -134,7 +134,7 @@ class Cap7AThingsBoard
         $payload = json_encode($command + ['system' => $this->system->id], JSON_THROW_ON_ERROR);
 
         return $this->request('post', '/api/rpc/twoway/'.$device, [
-            'method' => 'cap7a.'.$this->system->id.'.lifecycle', 'params' => [
+            'method' => $this->system->product.'.'.$this->system->id.'.lifecycle', 'params' => [
                 'payload' => $payload, 'signature' => hash_hmac('sha256', $payload, $key),
             ], 'persistent' => false, 'timeout' => 5000, 'expirationTime' => $command['expires_at_ms'],
         ]);
@@ -148,8 +148,8 @@ class Cap7AThingsBoard
                 'received_at_ms' => null, 'commands_enabled' => false];
         }
         $data = $this->request('get', '/api/plugins/telemetry/DEVICE/'.$this->system->config('device_id').'/values/timeseries',
-            ['keys' => 'cap7a_state,cap7a_online'.($this->system->id === 'spike' ? ',cap7a_logs' : '')]);
-        $record = $data['cap7a_state'][0] ?? [];
+            ['keys' => $this->system->product.'_state,'.$this->system->product.'_online'.($this->system->id === 'spike' ? ','.$this->system->product.'_logs' : '')]);
+        $record = $data[$this->system->product.'_state'][0] ?? [];
         $state = $record['value'] ?? null;
         if (is_string($state)) {
             $state = json_decode($state, true);
@@ -159,7 +159,7 @@ class Cap7AThingsBoard
         $valid = is_array($state) && ($state['schema'] ?? null) === 1
             && Str::isUuid($state['session_id'] ?? '') && is_numeric($state['sampled_at_ms'] ?? null);
         $sampleAge = $valid ? now()->getTimestampMs() - $state['sampled_at_ms'] : INF;
-        $onlineRecord = $data['cap7a_online'][0] ?? [];
+        $onlineRecord = $data[$this->system->product.'_online'][0] ?? [];
         $online = $onlineRecord['value'] ?? false;
         $fresh = $age >= -5000 && $age <= $this->system->config('stale_seconds', 20) * 1000
             && $sampleAge >= -5000 && $sampleAge <= $this->system->config('stale_seconds', 20) * 1000;
@@ -168,7 +168,7 @@ class Cap7AThingsBoard
 
         return $metadata + ['configured' => true, 'online' => $isOnline, 'received_at_ms' => $received,
             'state' => $valid ? $state : null,
-            'app_logs' => $this->system->id === 'spike' ? $this->appLogs($data['cap7a_logs'][0] ?? null) : null,
+            'app_logs' => $this->system->id === 'spike' ? $this->appLogs($data[$this->system->product.'_logs'][0] ?? null) : null,
             'commands_enabled' => (bool) $this->system->config('commands_enabled')
                 && ($this->system->id === 'tail' || strlen((string) $this->system->config('command_key')) >= 32)];
     }
@@ -176,11 +176,11 @@ class Cap7AThingsBoard
     public function reportStateRecords(int $start, int $end): array
     {
         $data = $this->request('get', '/api/plugins/telemetry/DEVICE/'.$this->system->config('device_id').'/values/timeseries', [
-            'keys' => 'cap7a_state', 'startTs' => $start, 'endTs' => $end,
+            'keys' => $this->system->product.'_state', 'startTs' => $start, 'endTs' => $end,
             'agg' => 'NONE', 'orderBy' => 'ASC', 'limit' => 1000,
         ]);
 
-        return $data['cap7a_state'] ?? [];
+        return $data[$this->system->product.'_state'] ?? [];
     }
 
     public function tailLogs(string $date): array
@@ -188,7 +188,7 @@ class Cap7AThingsBoard
         abort_unless($this->system->id === 'tail', 404);
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Asia/Ho_Chi_Minh');
         $data = $this->request('get', '/api/plugins/telemetry/DEVICE/'.$this->system->config('device_id').'/values/timeseries', [
-            'keys' => 'cap7a_app_log', 'startTs' => $start->getTimestampMs(),
+            'keys' => $this->system->product.'_app_log', 'startTs' => $start->getTimestampMs(),
             'endTs' => $start->addDay()->getTimestampMs() - 1,
             'agg' => 'NONE', 'orderBy' => 'DESC', 'limit' => 501,
         ]);
@@ -206,7 +206,7 @@ class Cap7AThingsBoard
             'screen_start_failed' => ['error', 'Không khởi động được màn hình từ xa'],
             'log_dropped' => ['warning', 'Bộ đệm nhật ký đầy; một số sự kiện không được lưu.'],
         ];
-        $records = $data['cap7a_app_log'] ?? [];
+        $records = $data[$this->system->product.'_app_log'] ?? [];
         abort_unless(is_array($records), 502, 'Nhật ký không hợp lệ.');
         $logs = [];
         foreach (array_slice($records, 0, 500) as $record) {
@@ -251,6 +251,10 @@ class Cap7AThingsBoard
             'app_restart' => ['warning', 'Watchdog yêu cầu tự khởi động lại ứng dụng.'],
             'ui_error' => ['error', 'Giao diện hoặc kênh truyền ảnh không hoạt động bình thường.'],
             'camera_ready' => ['info', 'Camera đã khởi động hoặc phục hồi.'],
+            'trigger_overflow' => ['error', 'Quá tải hàng đợi. Đối chiếu số sản phẩm với kết quả kiểm tra.'],
+            'esp_timeout_ok' => ['error', 'ESP32 đã trả OK khi hết thời gian chờ. Kiểm tra lại sản phẩm.'],
+            'esp_timeout_ng' => ['error', 'ESP32 đã trả NG khi hết thời gian chờ. Kiểm tra kết nối Jetson.'],
+            'esp_late_result' => ['warning', 'ESP32 bỏ qua kết quả đến trễ hoặc trùng. Đối chiếu bộ đếm.'],
             'camera_error' => ['error', 'Camera lỗi lấy ảnh hoặc phục hồi. Kiểm tra camera và kết nối.'],
             'camera_fallback' => ['warning', 'Chuyển phương án mở camera dự phòng.'],
             'uart_ready' => ['info', 'UART/ESP32 đã mở hoặc kết nối lại.'],
@@ -330,7 +334,7 @@ class Cap7AThingsBoard
     public function daily(string $date): array
     {
         $this->system->requireCapability('daily');
-        $key = 'cap7a_daily_'.str_replace('-', '_', $date);
+        $key = $this->system->product.'_daily_'.str_replace('-', '_', $date);
         $resetAt = $this->dailyResetAt($date);
         if ($resetAt > 0) {
             $key .= '_since_'.$resetAt;
@@ -375,7 +379,7 @@ class Cap7AThingsBoard
 
     private function dailyResetAt(string $date): int
     {
-        $key = 'cap7a_reset_'.str_replace('-', '_', $date);
+        $key = $this->system->product.'_reset_'.str_replace('-', '_', $date);
         $attributes = $this->request('get', '/api/plugins/telemetry/DEVICE/'.$this->system->config('device_id').'/values/attributes/SHARED_SCOPE', ['keys' => $key]);
         foreach ($attributes as $attribute) {
             if (($attribute['key'] ?? null) === $key) {
@@ -397,8 +401,8 @@ class Cap7AThingsBoard
         try {
             $resetAt = max(now()->getTimestampMs(), $this->dailyResetAt($date) + 1);
             $this->request('post', '/api/plugins/telemetry/DEVICE/'.$this->system->config('device_id').'/SHARED_SCOPE',
-                ['cap7a_reset_'.str_replace('-', '_', $date) => $resetAt], true);
-            \Illuminate\Support\Facades\Log::info('Cap7A daily reset', ['system' => $this->system->id, 'actor' => $actor, 'date' => $date, 'reset_at_ms' => $resetAt]);
+                [$this->system->product.'_reset_'.str_replace('-', '_', $date) => $resetAt], true);
+            \Illuminate\Support\Facades\Log::info('Machine daily reset', ['product' => $this->system->product, 'system' => $this->system->id, 'actor' => $actor, 'date' => $date, 'reset_at_ms' => $resetAt]);
 
             return ['available' => false, 'date' => $date, 'report' => null,
                 'reset_at_ms' => $resetAt, 'reset_pending' => true];

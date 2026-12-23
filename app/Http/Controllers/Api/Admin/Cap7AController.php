@@ -15,7 +15,7 @@ class Cap7AController extends Controller
 {
     public function launcherStatus(string $system = 'tail')
     {
-        $service = new Cap7AThingsBoard(new Cap7ASystem($system));
+        $service = new Cap7AThingsBoard(Cap7ASystem::forRoute($system));
 
         $data = (new Cap7AReadCache)->remember($service->system, 'launcher', 1, fn () => $service->launcherStatus());
 
@@ -28,7 +28,7 @@ class Cap7AController extends Controller
             'request_id' => ['required', 'uuid'], 'session_id' => ['required', 'uuid'],
             'confirmed' => ['required', 'boolean', 'accepted'],
         ]);
-        $service = new Cap7AThingsBoard(new Cap7ASystem($system));
+        $service = new Cap7AThingsBoard(Cap7ASystem::forRoute($system));
         $key = $service->system->cachePrefix();
         $lock = Cache::lock($key.($system === 'tail' ? ':command' : 'command'), 30);
         abort_unless($lock->get(), 409, 'Một lệnh khác đang xử lý.');
@@ -41,11 +41,11 @@ class Cap7AController extends Controller
             abort_if($service->status()['online'], 409, 'Ứng dụng '.strtoupper($system).' đang kết nối.');
             abort_unless(Cache::add($key.':request:'.$data['request_id'], true, 86400), 409, 'Yêu cầu đã được xử lý; kiểm tra máy.');
             $data += ['action' => 'start_app', 'expires_at_ms' => now()->getTimestampMs() + 5000];
-            Log::info('Cap7A app start requested', ['system' => $system, 'actor' => $request->user()->getAuthIdentifier(), 'request_id' => $data['request_id']]);
+            Log::info('SPIKE/TAIL app start requested', ['product' => $service->system->product, 'system' => $system, 'actor' => $request->user()->getAuthIdentifier(), 'request_id' => $data['request_id']]);
             $reply = $service->startApplication($data);
             abort_unless(($reply['request_id'] ?? null) === $data['request_id'] && is_bool($reply['ok'] ?? null),
                 502, 'Phản hồi không khớp; kiểm tra trạng thái trước khi thử lại.');
-            Log::info('Cap7A app start reply', ['system' => $system, 'request_id' => $data['request_id'], 'ok' => $reply['ok']]);
+            Log::info('SPIKE/TAIL app start reply', ['product' => $service->system->product, 'system' => $system, 'request_id' => $data['request_id'], 'ok' => $reply['ok']]);
 
             return response()->json($reply)->header('Cache-Control', 'no-store');
         } finally {
@@ -70,7 +70,7 @@ class Cap7AController extends Controller
 
     public function status(string $system)
     {
-        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => new Cap7ASystem($system)]);
+        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => Cap7ASystem::forRoute($system)]);
 
         $data = (new Cap7AReadCache)->remember($thingsboard->system, 'status', 1, fn () => $thingsboard->status());
 
@@ -79,7 +79,7 @@ class Cap7AController extends Controller
 
     public function daily(Request $request, string $system)
     {
-        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => new Cap7ASystem($system)]);
+        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => Cap7ASystem::forRoute($system)]);
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d',
             'before_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString()]]);
 
@@ -95,7 +95,7 @@ class Cap7AController extends Controller
         if ($system === 'spike') {
             return $this->spikeCommand($request);
         }
-        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => new Cap7ASystem($system)]);
+        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => Cap7ASystem::forRoute($system)]);
         $thingsboard->system->requireCapability('commands');
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
@@ -155,7 +155,7 @@ class Cap7AController extends Controller
 
     public function resetDaily(Request $request, string $system)
     {
-        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => new Cap7ASystem($system)]);
+        $thingsboard = app()->makeWith(Cap7AThingsBoard::class, ['system' => Cap7ASystem::forRoute($system)]);
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
 
         try {
@@ -179,7 +179,7 @@ class Cap7AController extends Controller
 
     private function spikeCommand(Request $request)
     {
-        $context = new Cap7ASystem('spike');
+        $context = Cap7ASystem::forRoute('spike');
         abort_unless($context->config('commands_enabled'), 403, 'Backend chưa bật điều khiển SPIKE.');
         abort_unless(strlen((string) $context->config('command_key')) >= 32, 503, 'Chưa cấu hình khóa ký lệnh SPIKE.');
         $data = $request->validate([
@@ -238,12 +238,12 @@ class Cap7AController extends Controller
             $data['revision'] = (int) $data['revision'];
             $data['core_session'] = $controls['core_session'];
             $data['expires_at_ms'] = now()->getTimestampMs() + 5000;
-            Log::info('SPIKE command dispatched', ['actor' => $request->user()->getAuthIdentifier(),
+            Log::info('SPIKE command dispatched', ['product' => $context->product, 'actor' => $request->user()->getAuthIdentifier(),
                 'request_id' => $data['request_id'], 'action' => $data['action'], 'revision' => $data['revision']]);
             $reply = $service->command($data);
             abort_unless(($reply['request_id'] ?? null) === $data['request_id'] && is_bool($reply['ok'] ?? null),
                 502, 'Phản hồi không khớp lệnh; kiểm tra máy, không tự gửi lại.');
-            Log::info('SPIKE command reply', ['request_id' => $data['request_id'], 'ok' => $reply['ok']]);
+            Log::info('SPIKE command reply', ['product' => $context->product, 'request_id' => $data['request_id'], 'ok' => $reply['ok']]);
 
             return response()->json($reply)->header('Cache-Control', 'no-store');
         } finally {

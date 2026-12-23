@@ -43,7 +43,7 @@ class Cap7AReadCache
     private function key(Cap7ASystem $system, string $resource): string
     {
         return $system->cachePrefix().'display:'.hash('sha256', json_encode([
-            config('cap7a.systems.'.$system->id), config('iot'), $resource,
+            config($system->product.'.systems.'.$system->id), config('iot'), $resource,
         ], JSON_THROW_ON_ERROR));
     }
 }

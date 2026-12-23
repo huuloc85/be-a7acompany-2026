@@ -34,7 +34,7 @@ class Cap7AIotTransport
         }
         abort_unless(in_array($device, $allowed, true) && in_array($method, ['get', 'post'], true), 500,
             'Đường dẫn dịch vụ IoT không hợp lệ.');
-        $url = rtrim(config('iot.url'), '/').'/api/v1/products/cap7a/systems/'.$this->system->id
+        $url = rtrim(config('iot.url'), '/').'/api/v1/products/'.$this->system->product.'/systems/'.$this->system->id
             .'/devices/'.rawurlencode($device).'/'.$resource;
         $headers = [];
         if (config('iot.access_client_id') && config('iot.access_client_secret')) {

@@ -38,3 +38,17 @@ Route::middleware(['auth:sanctum', 'check.token.expiration', 'api.permission'])
 // Gateway only: shared secret plus a short-lived, user-bound single-use ticket.
 Route::post('/cap7a/{system}/screen/authorize', [Cap7AScreenController::class, 'checkAccess'])->where('system', 'tail|spike');
 Route::post('/cap7a/{system}/screen/register', [Cap7AScreenController::class, 'registerEndpoint'])->where('system', 'tail|spike')->middleware('throttle:10,1');
+
+// CAP5A uses only SPIKE. Keep its permissions and device identity separate.
+Route::prefix('cap5a/{system}')->where(['system' => 'spike'])->name('cap5a.')->group(function () {
+    Route::middleware(['auth:sanctum', 'check.token.expiration', 'api.permission'])->group(function () {
+        Route::get('/launcher', [Cap7AController::class, 'launcherStatus'])->name('launcher');
+        Route::post('/launcher/start', [Cap7AController::class, 'startApplication'])->middleware('throttle:4,1,cap5a-launcher:')->name('start');
+        Route::get('/status', [Cap7AController::class, 'status'])->name('status');
+        Route::get('/daily', [Cap7AController::class, 'daily'])->name('daily');
+        Route::post('/daily/reset', [Cap7AController::class, 'resetDaily'])->middleware('throttle:6,1')->name('reset');
+        Route::post('/commands', [Cap7AController::class, 'command'])->middleware('throttle:12,1')->name('command');
+        Route::post('/screen-sessions', [Cap7AScreenController::class, 'issue'])->middleware('throttle:30,1')->name('screen');
+    });
+    Route::post('/screen/authorize', [Cap7AScreenController::class, 'checkAccess'])->name('authorize');
+});

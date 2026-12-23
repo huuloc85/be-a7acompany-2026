@@ -22,7 +22,7 @@ class Cap7AScreenSessions
         abort_unless($this->enabled(), 503, 'Chưa cấu hình gateway màn hình.');
         $url = $this->system->config('screen_dynamic_url')
             ? Cache::get($this->endpointCacheKey()) : $this->system->config('screen_ws_url');
-        abort_unless($url, 503, 'Gateway chưa sẵn sàng; mở ứng dụng Cap7A trên Jetson và đợi tunnel kết nối.');
+        abort_unless($url, 503, 'Mở ứng dụng trên Jetson và đợi kết nối màn hình.');
         $token = $user->currentAccessToken();
         abort_unless($token instanceof PersonalAccessToken, 403, 'Cần phiên đăng nhập bằng token.');
         $ticket = bin2hex(random_bytes(32));

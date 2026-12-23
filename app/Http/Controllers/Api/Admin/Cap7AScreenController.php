@@ -13,9 +13,9 @@ class Cap7AScreenController extends Controller
 {
     public function registerEndpoint(Request $request, string $system)
     {
-        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => new Cap7ASystem($system)]);
+        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => Cap7ASystem::forRoute($system)]);
         $key = $sessions->system->config('screen_gateway_key') ?? '';
-        abort_unless(strlen($key) >= 32 && hash_equals($key, $request->header('X-Cap7A-Gateway-Key', '')), 403);
+        abort_unless(strlen($key) >= 32 && hash_equals($key, $request->header($sessions->system->product === 'cap5a' ? 'X-Cap5A-Gateway-Key' : 'X-Cap7A-Gateway-Key', '')), 403);
         abort_unless($sessions->enabled() && $sessions->system->config('screen_dynamic_url'), 403);
         $data = $request->validate(['websocket_url' => ['required', 'string', 'max:200',
             'regex:~^wss://[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com/screen$~']]);
@@ -27,19 +27,19 @@ class Cap7AScreenController extends Controller
 
     public function issue(Request $request, string $system)
     {
-        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => new Cap7ASystem($system)]);
+        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => Cap7ASystem::forRoute($system)]);
         $request->validate(['confirmed' => ['required', 'accepted']]);
         $result = $sessions->issue($request->user());
-        Log::info('Cap7A screen session issued', ['system' => $system, 'actor' => $request->user()->getAuthIdentifier()]);
+        Log::info('Machine screen session issued', ['product' => $sessions->system->product, 'system' => $system, 'actor' => $request->user()->getAuthIdentifier()]);
 
         return response()->json($result)->header('Cache-Control', 'no-store');
     }
 
     public function checkAccess(Request $request, string $system)
     {
-        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => new Cap7ASystem($system)]);
+        $sessions = app()->makeWith(Cap7AScreenSessions::class, ['system' => Cap7ASystem::forRoute($system)]);
         $key = $sessions->system->config('screen_gateway_key') ?? '';
-        abort_unless(strlen($key) >= 32 && hash_equals($key, $request->header('X-Cap7A-Gateway-Key', '')), 403);
+        abort_unless(strlen($key) >= 32 && hash_equals($key, $request->header($sessions->system->product === 'cap5a' ? 'X-Cap5A-Gateway-Key' : 'X-Cap7A-Gateway-Key', '')), 403);
         $data = $request->validate(['ticket' => ['required', 'regex:/^[a-f0-9]{64}$/'],
             'lease' => ['required', 'uuid'], 'opening' => ['required', 'boolean']]);
 
