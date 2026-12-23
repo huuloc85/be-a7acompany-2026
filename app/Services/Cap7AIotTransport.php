@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -41,15 +43,24 @@ class Cap7AIotTransport
             $headers = ['CF-Access-Client-Id' => config('iot.access_client_id'),
                 'CF-Access-Client-Secret' => config('iot.access_client_secret')];
         }
+        $client = Http::acceptJson()->withToken(config('iot.token'))->withHeaders($headers)
+            ->connectTimeout(3)->timeout(8)->withOptions(['allow_redirects' => false]);
+        $context = ['product' => $this->system->product, 'system' => $this->system->id, 'resource' => $resource];
+        if ($method === 'get' && $resource === 'records') {
+            // Stay within the dashboard's 12s deadline. Never replay a command or reset.
+            $started = microtime(true);
+            $client->retry(2, 200, static fn ($error) => microtime(true) - $started < 3.5
+                && ($error instanceof ConnectionException || ($error instanceof RequestException
+                    && in_array($error->response->status(), [502, 503, 504], true))), throw: false);
+        }
         try {
-            // Never retry: a timeout does not prove that a command was not executed.
-            $response = Http::acceptJson()->withToken(config('iot.token'))->withHeaders($headers)
-                ->connectTimeout(3)->timeout(8)->withOptions(['allow_redirects' => false])
-                ->{$method}($url, $data);
+            $response = $client->{$method}($url, $data);
         } catch (ConnectionException $error) {
+            Log::warning('IoT connection failed', $context);
             throw new HttpException(504, 'Dịch vụ IoT không phản hồi; kiểm tra trạng thái máy trước khi thử lại.');
         }
         if (! $response->successful()) {
+            Log::warning('IoT upstream request failed', $context + ['status' => $response->status()]);
             $status = in_array($response->status(), [403, 409, 422, 503, 504], true) ? $response->status() : 502;
             throw new HttpException($status, 'Dịch vụ IoT từ chối hoặc chưa xác nhận yêu cầu; không tự gửi lại lệnh.');
         }
