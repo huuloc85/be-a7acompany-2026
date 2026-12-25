@@ -6,6 +6,8 @@ use App\Services\Cap7AMailRecipients;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class Cap5aMailController
 {
@@ -15,6 +17,24 @@ class Cap5aMailController
         $row = DB::table('cap7a_mail_settings')->find(2);
 
         return response()->json(['enabled' => (bool) $row?->enabled, 'recipient' => $row?->recipient ?? ''])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function sendTest(Request $request)
+    {
+        $data = $request->validate(['recipient' => 'required|string|max:6000']);
+        $recipients = Cap7AMailRecipients::parse($data['recipient']);
+        abort_if(in_array(config('mail.mailers.'.config('mail.default').'.transport'), ['log', 'array', 'failover'], true),
+            422, 'Cần cấu hình dịch vụ gửi email thật trên máy chủ.');
+        try {
+            $sent = Mail::raw('Đây là email kiểm tra địa chỉ nhận báo cáo sản xuất CAP5A theo ca. Lịch gửi tự động vẫn giữ nguyên.',
+                fn ($mail) => $mail->bcc($recipients)->subject('CAP5A · Kiểm tra email nhận báo cáo theo ca'));
+        } catch (Throwable $error) {
+            report($error);
+            abort(502, 'Chưa xác nhận được kết quả gửi. Vui lòng kiểm tra hộp thư trước khi gửi lại.');
+        }
+        abort_unless($sent, 502, 'Dịch vụ gửi thư chưa tiếp nhận email thử.');
+
+        return response()->noContent();
     }
 
     public function update(Request $request)
