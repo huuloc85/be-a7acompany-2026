@@ -458,8 +458,10 @@ class AttendanceHistoryController extends BaseController
 
                 // Otherwise, it's a real schedule change
                 $isScheduleChange = true;
-                // Determine shift based on yesterday's work pattern or time of attendance
-                if ($yesterdayEntry) {
+                // Evening-only punches start a night shift even after a scheduled day shift.
+                if (Carbon::parse(min(array_column($todayRecords, 'datetime')))->hour >= 18) {
+                    $shift = 2;
+                } elseif ($yesterdayEntry) {
                     $yesterdayHnhc = $yesterdayEntry['hnhc'];
                     if ($yesterdayHnhc === 'N' || $yesterdayHnhc === 'LN') {
                         $shift = 1; // Yesterday was day shift, likely day shift today
