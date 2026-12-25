@@ -12,6 +12,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
+        $schedule->command('cap5a:shift-mail')->everyMinute()->withoutOverlapping(5);
         $schedule->command('cap7a:collect-daily-starts')->everyMinute()->withoutOverlapping();
         $schedule->command('cap7a:send-production-reports')->everyMinute()->withoutOverlapping();
         // $schedule->command('send-mail-daily-quantity:cron')->dailyAt(1, '08:00')->withoutOverlapping();

@@ -52,3 +52,9 @@ Route::prefix('cap5a/{system}')->where(['system' => 'spike'])->name('cap5a.')->g
     });
     Route::post('/screen/authorize', [Cap7AScreenController::class, 'checkAccess'])->name('authorize');
 });
+
+Route::middleware(['auth:sanctum', 'check.token.expiration', 'api.permission'])
+    ->prefix('cap5a/production-mail')->group(function () {
+        Route::get('/settings', [\App\Http\Controllers\Api\Admin\Cap5aMailController::class, 'show']);
+        Route::put('/settings', [\App\Http\Controllers\Api\Admin\Cap5aMailController::class, 'update'])->middleware('throttle:10,1');
+    });
